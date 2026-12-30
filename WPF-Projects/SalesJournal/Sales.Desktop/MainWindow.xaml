@@ -1,0 +1,169 @@
+<Window x:Class="Sales.Desktop.MainWindow" Language="ru-RU"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Sales.Desktop"
+ Title="Журнал продаж" Width="1240" Height="854" MinWidth="980" MinHeight="650"
+ WindowStartupLocation="CenterScreen" UseLayoutRounding="True" Background="#F0F3F3" FontFamily="Segoe UI" FontSize="14" Foreground="#19232B">
+ <DockPanel>
+  <Menu DockPanel.Dock="Top" Padding="9,5" Background="#F0F3F3">
+   <MenuItem Header="_Файл">
+    <MenuItem Header="Сохранить журнал" InputGestureText="Ctrl+S" Click="SaveJournal"/>
+    <MenuItem Header="Загрузить журнал" InputGestureText="Ctrl+O" Click="LoadJournal"/>
+    <MenuItem Header="Удалить журнал" Click="DeleteJournal"/>
+    <Separator/>
+    <MenuItem Header="Открыть папку данных" Click="OpenFolder"/>
+    <MenuItem Header="Закрыть" Click="Exit"/>
+   </MenuItem>
+   <MenuItem Header="_Данные">
+    <MenuItem x:Name="DeleteDayMenu" Header="Удалить выбранный день..." Click="DeleteDay"/>
+    <MenuItem Header="Отменить последнее удаление" x:Name="UndoItem" IsEnabled="False" Click="Undo"/>
+   </MenuItem>
+   <MenuItem Header="_Справка" Click="Help"/>
+  </Menu>
+  <StatusBar DockPanel.Dock="Bottom" Background="#E1E9E7" Padding="6,2">
+   <TextBlock Text="Журнал продаж" FontWeight="SemiBold"/><Separator/><TextBlock x:Name="Mode"/><Separator/>
+   <TextBlock x:Name="Status" TextTrimming="CharacterEllipsis" MaxWidth="630"/>
+  </StatusBar>
+  <DockPanel Margin="13,4,13,10">
+   <DockPanel x:Name="Side" DockPanel.Dock="Left" Width="229" Margin="0,0,14,0">
+    <StackPanel DockPanel.Dock="Top">
+     <UniformGrid Rows="1">
+      <Button Content="&lt;" Click="PreviousDay" ToolTip="Предыдущий день"/>
+      <Button Content="Сегодня" Click="Today" Padding="2"/>
+      <Button Content="&gt;" Click="NextDay" ToolTip="Следующий день"/>
+     </UniformGrid>
+     <Viewbox Margin="0,4,0,8"><Calendar x:Name="CalendarBox" FirstDayOfWeek="Monday" SelectedDatesChanged="Picked"/></Viewbox>
+     <TextBlock Text="Записи месяца" FontSize="15" Margin="2,2,2,6" FontWeight="SemiBold"/>
+    </StackPanel>
+    <DataGrid x:Name="Dates" SelectionChanged="ChooseDay" CanUserSortColumns="False"/>
+   </DockPanel>
+   <TabControl x:Name="Pages" SelectionChanged="ChangePage" Padding="12,8">
+    <TabItem Header="День">
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <DockPanel Margin="2,0,5,0">
+       <StackPanel DockPanel.Dock="Top">
+        <DockPanel>
+         <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Копировать отчёт" Click="CopyDay"/>
+         <TextBlock x:Name="DayTitle" Style="{StaticResource Heading}"/>
+        </DockPanel>
+        <WrapPanel Margin="0,5,0,5">
+         <TextBlock Text="План на день, ₽" VerticalAlignment="Center" Margin="3,0,5,0"/>
+         <TextBox x:Name="DayPlan" Width="133"/>
+         <Button Content="Распределить по часам" Click="Distribute" ToolTip="10%, 30%, 50%, 80% и 100% на закрытие"/>
+         <Button Content="План как вчера" Click="Yesterday"/>
+        </WrapPanel>
+        <TabControl x:Name="Times" SelectionChanged="TimeChanged" Padding="3,5" Margin="3,2"/>
+        <TextBlock x:Name="SlotResult" Margin="4,6" TextWrapping="Wrap" FontWeight="SemiBold"/>
+        <DataGrid x:Name="HourTable" Margin="3,2" CanUserSortColumns="False" Height="172" SelectionChanged="ChooseHour"/>
+        <TextBlock x:Name="DayResult" Margin="4,10,3,3" TextWrapping="Wrap"/>
+        <TextBlock x:Name="MonthResult" Foreground="#205C54" Margin="4,1,3,6" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <DockPanel Margin="3,0">
+         <ComboBox x:Name="DayMetric" Width="152" DockPanel.Dock="Right" SelectionChanged="MetricChanged"/>
+         <TextBlock Style="{StaticResource Heading}" FontSize="15" Text="Динамика за день"/>
+        </DockPanel>
+       </StackPanel>
+       <local:Plot x:Name="DayChart" MinHeight="160" Margin="3,0"/>
+      </DockPanel>
+     </ScrollViewer>
+    </TabItem>
+    <TabItem Header="Итоги месяца">
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="4">
+       <DockPanel>
+        <Button Style="{StaticResource Primary}" Content="Копировать сводку" DockPanel.Dock="Right" Click="CopyMonth"/>
+        <Button Content="Планы прошлого месяца" DockPanel.Dock="Right" Click="PreviousMonth"/>
+        <TextBlock x:Name="MonthTitle" Style="{StaticResource Heading}"/>
+       </DockPanel>
+       <WrapPanel Margin="0,6">
+        <TextBlock Text="Магазин" Margin="3,0" VerticalAlignment="Center"/>
+        <TextBox x:Name="StoreName" Width="185" MaxLength="100"/>
+        <TextBlock Text="Выручка по сводке, ₽" Margin="12,0,3,0" VerticalAlignment="Center"/>
+        <TextBox x:Name="Opening" Width="126"/>
+        <TextBlock Text="по" Margin="3,0" VerticalAlignment="Center"/>
+        <DatePicker x:Name="Cutoff" Width="123" Margin="3"/>
+       </WrapPanel>
+       <TextBlock Text="Если начали с середины месяца, укажите сумму и дату включительно. К ней прибавятся только последующие закрытия." Margin="3,0,3,9" TextWrapping="Wrap"/>
+       <Grid x:Name="KpiGrid" Margin="3"/>
+       <TextBlock Text="Факт рассчитан по закрытым дням до выбранной даты включительно. Средний чек равен выручке за дни с чеками, делённой на количество чеков." TextWrapping="Wrap" Margin="4,9"/>
+       <TextBlock x:Name="Forecast" TextWrapping="Wrap" Margin="4,4" FontWeight="SemiBold"/>
+       <TextBlock x:Name="Pace" TextWrapping="Wrap" Margin="4,4"/>
+       <WrapPanel>
+        <Button Content="Показать весь месяц на графике" Click="MonthChart"/>
+        <Button Content="Заполнить планы свободных дней..." Click="FillMonth"/>
+       </WrapPanel>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+    <TabItem Header="Задачи и заметки">
+     <DockPanel Margin="4">
+      <StackPanel DockPanel.Dock="Top">
+       <DockPanel>
+        <Button Content="Перенести со вчера" ToolTip="Копировать незавершённые задачи без повторов" DockPanel.Dock="Right" Click="Carry"/>
+        <TextBlock x:Name="TaskTitle" Style="{StaticResource Heading}"/>
+       </DockPanel>
+       <TextBlock Text="Комментарий к смене" Margin="3,9,0,3"/>
+       <TextBox x:Name="Note" AcceptsReturn="True" Height="88" VerticalContentAlignment="Top" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+       <Grid Margin="0,12,0,3">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition/><ColumnDefinition Width="130"/></Grid.ColumnDefinitions>
+        <StackPanel><TextBlock Margin="3,0" Text="Задача"/><TextBox x:Name="TaskName"/></StackPanel>
+        <StackPanel Grid.Column="1"><TextBlock Margin="3,0" Text="Ответственный"/><TextBox x:Name="TaskOwner"/></StackPanel>
+        <StackPanel Grid.Column="2"><TextBlock Margin="3,0" Text="Срок"/><TextBox x:Name="Deadline"/></StackPanel>
+       </Grid>
+       <WrapPanel>
+        <Button Style="{StaticResource Primary}" Content="Добавить" Click="AddTask"/><Button Content="Изменить" Click="EditTask"/>
+        <Button Content="Готово / вернуть" Click="Toggle"/><Button Content="Удалить" Click="RemoveTask"/>
+        <CheckBox x:Name="Pending" VerticalAlignment="Center" Margin="9,0" Content="Только открытые" Click="FilterTasks"/>
+       </WrapPanel>
+       <TextBlock x:Name="TaskCount" Margin="4,8"/>
+      </StackPanel>
+      <DataGrid x:Name="Tasks" SelectionChanged="ChooseTask" Margin="3"/>
+     </DockPanel>
+    </TabItem>
+    <TabItem Header="Отчёт за период">
+     <Grid Margin="3">
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+       <RowDefinition Height="1.25*" MinHeight="118"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="100"/>
+      </Grid.RowDefinitions>
+      <WrapPanel>
+       <TextBlock Text="С" Margin="4,0" VerticalAlignment="Center"/><DatePicker x:Name="From" Width="126" Margin="2"/>
+       <TextBlock Text="по" Margin="4,0" VerticalAlignment="Center"/><DatePicker x:Name="To" Width="126" Margin="2"/>
+       <Button Style="{StaticResource Primary}" Content="Показать" Click="ApplyRange"/>
+       <Button Content="7 дней" Tag="7" Click="QuickRange"/><Button Content="30 дней" Tag="30" Click="QuickRange"/>
+       <Button Content="Год" Tag="Y" Click="QuickRange"/>
+      </WrapPanel>
+      <WrapPanel Grid.Row="1">
+       <ComboBox x:Name="RangeTime" Width="115" SelectionChanged="RangeOption"/>
+
+       <Button Content="Скопировать итог" Click="CopyPeriod"/>
+      </WrapPanel>
+      <StackPanel Grid.Row="2" Margin="4,7,4,1">
+       <ListBox x:Name="RangeMetric" SelectionChanged="RangeOption" BorderThickness="0" Margin="0,0,0,6" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+         <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="8,4"/>
+         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Cell" Padding="{TemplateBinding Padding}" Background="#EFF4F3" Margin="0,1,2,1"><ContentPresenter/></Border>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Cell" Property="Background" Value="#D7EBE7"/></Trigger>
+           <Trigger Property="IsSelected" Value="True"><Setter TargetName="Cell" Property="Background" Value="#205C54"/><Setter Property="Foreground" Value="White"/></Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate></Setter.Value></Setter>
+        </Style></ListBox.ItemContainerStyle>
+       </ListBox>
+       <TextBlock x:Name="TotalsText" FontSize="16" Foreground="#174F49" FontWeight="SemiBold" TextWrapping="Wrap"/>
+       <TextBlock x:Name="MoreText" Margin="0,4" TextWrapping="Wrap"/>
+       <TextBlock x:Name="CompareText" Foreground="#4D6565" TextWrapping="Wrap"/>
+      </StackPanel>
+      <local:Plot x:Name="PeriodChart" Grid.Row="3" Margin="4"/>
+      <DockPanel Grid.Row="4">
+       <Button Content="Открыть день" DockPanel.Dock="Right" Click="OpenRow"/>
+       <ComboBox x:Name="Filter" Width="185" DockPanel.Dock="Right" SelectionChanged="RangeOption"/>
+       <TextBlock x:Name="RowsTitle" VerticalAlignment="Center" Margin="4" FontWeight="SemiBold"/>
+      </DockPanel>
+      <DataGrid Grid.Row="5" x:Name="Rows" ScrollViewer.HorizontalScrollBarVisibility="Disabled" CanUserResizeColumns="False" Margin="3" MouseDoubleClick="DoubleClickRow"/>
+     </Grid>
+    </TabItem>
+   </TabControl>
+  </DockPanel>
+ </DockPanel>
+</Window>
